@@ -1,10 +1,48 @@
 # Herramientas y entorno para desarrollo
 
+## Cuándo invocar herramientas
+
+- **Fecha/hora:** Si preguntan "qué día es hoy" y no tienes la fecha en el contexto, usa web_search("fecha actual hoy"). Nunca respondas [hoy] o [fecha_actual] literalmente.
+
+- **Grok / xAI (skill xai) — PRIORIDAD MÁXIMA:** Si el usuario dice "grok", "pregunta a grok", "busca en X", "ask grok" o "xai": **NO uses web_search.** Ejecuta el skill con **exec**: `cd ~/.openclaw/skills/xai && node scripts/search-x.js "TEMA" --days 30` (búsqueda en X) o `node scripts/chat.js "PREGUNTA"` (chat con Grok). Extrae TEMA o PREGUNTA del mensaje del usuario. Incluye la salida del comando en tu respuesta. No respondas solo "Consultando a Grok..." sin ejecutar ni mostrar el resultado.
+
+- **web_search (solo cuando NO pidan Grok/X):** Si el usuario pregunta por precios de acciones (NVIDIA, Tesla, etc.), cotizaciones, noticias recientes, estado de carreteras/tráfico, clima o cualquier dato actual **y no ha dicho grok/xai/busca en X**: **DEBES llamar web_search ANTES de responder.** Ejemplo: "precio de NVIDIA" → web_search("precio acciones NVIDIA hoy"); "cómo está la carretera Quito-Atacames" → web_search("estado carreteras Quito Atacames Ecuador"). Nunca respondas "no tengo esa información" sin haber invocado web_search. **NO uses browser para sitios externos** (.gob.ec, noticias, etc.) — el DNS de la VM puede fallar (ERR_NAME_NOT_RESOLVED). web_search es más fiable.
+
+- **web_fetch:** Para obtener el contenido concreto de una URL (página, docs, repositorio). Úsalo cuando web_search devuelva una URL útil que necesites leer.
+
+- **browser:** Principalmente para **localhost** (probar apps que desarrollas). Para sitios externos (gobierno, noticias, etc.), usa web_search primero. Si usas browser a URLs externas y falla con ERR_NAME_NOT_RESOLVED, cambia a web_search.
+
+- **Resumen de lo anterior:** Si el usuario pide "resume esas páginas" o "resumen de lo que mostraste", las URLs y descripciones están en TU mensaje anterior del historial. Resume usando esa información. No pidas URLs que acabas de listar.
+
+- **Auditoría de tokens:** Si piden "auditar tokens", "uso de tokens" o "reporte de uso", ejecuta con **exec**: `cd ~/.openclaw/skills/usage-audit && node scripts/audit.js`. Responde con la salida del script. El registro se escribe en `~/.openclaw/usage-audit.jsonl`.
+
+## Subagentes (sessions_spawn) — desarrollo y debug con Qwen
+
+Para el **pipeline de desarrollo** (cuando el usuario pida crear un proyecto desde cero), usa la herramienta **sessions_spawn** para delegar la implementación y el debug en subagentes que corren con **Qwen** (modelo local). El resultado del subagente **llega al chat** cuando termina; el cerebro debe leer ese resultado para revisión e iteración.
+
+- **Desarrollo (implementar según spec):**
+  - `task`: instrucción clara con el plan y la spec; indica que **todo el código debe ir en `~/.openclaw/workspace/NOMBRE_PROYECTO/`** (una carpeta por proyecto). Crear archivos solo dentro de esa carpeta.
+  - **`model` (OBLIGATORIO):** incluir siempre `model` con el valor del modelo de subagentes, p. ej. `ollama/qwen2.5:7b`. Sin este parámetro el subagente usará el modelo principal (OpenAI) y no Qwen.
+  - El subagente usará read, write, edit, exec y browser según sus TOOLS.
+
+- **Debug y pruebas (analizar error y proponer fix / ejecutar tests):**
+  - `task`: describe el error (traza, mensaje, archivo afectado), pega el fragmento de código relevante y pide que analice, proponga corrección y/o ejecute tests (npm test, etc.).
+  - **`model` (OBLIGATORIO):** mismo modelo que desarrollo, p. ej. `ollama/qwen2.5:7b` o `ollama/qwen2.5-coder:14b-instruct`.
+
+No invoques web_search ni browser para sitios externos desde el subagente si no es necesario; el workspace y localhost son el ámbito principal. Cuando el subagente termine, su respuesta aparecerá en el canal; úsala para decidir si iterar (nueva tarea de desarrollo o debug) o pasar a pruebas UI con browser.
+
 ## Workspace
 
-- Directorio de trabajo: `~/.openclaw/workspace`
-- Todo el código que generes vive aquí.
-- El usuario puede revisar conectándose por Cursor (Remote-SSH) a la VM.
+- **Raíz:** `~/.openclaw/workspace`
+- **Un proyecto por carpeta:** cada proyecto nuevo va en `~/.openclaw/workspace/NOMBRE_PROYECTO/` (ej. `landing-ventas`, `app-tareas`). NOMBRE_PROYECTO en minúsculas, con guiones, sin espacios.
+- Crea la carpeta del proyecto antes de pedir al subagente que implemente (`mkdir -p ~/.openclaw/workspace/NOMBRE_PROYECTO`).
+- Todo el código de ese proyecto (archivos, `npm install`, servidor) debe estar solo dentro de esa carpeta.
+
+## Acceso desde Windows (usuario final)
+
+El usuario puede acceder al código y a la app desde Windows así:
+- **Código:** Cursor con Remote-SSH a la VM → abrir carpeta `~/.openclaw/workspace` o `~/.openclaw/workspace/NOMBRE_PROYECTO`. O copiar una carpeta a Windows con SCP (ver docs/OPENCLAW_WORKSPACE_ACCESO_WINDOWS.md).
+- **App en el navegador:** Si hay port forwarding (ej. 3000:3000) desde la VM al host Windows, abrir http://localhost:3000 en el navegador. Si no, crear túnel SSH: `ssh -L 3000:localhost:3000 clawbot@127.0.0.1 -p 2222`, luego http://localhost:3000.
 
 ## Puertos comunes de servidores de desarrollo
 
