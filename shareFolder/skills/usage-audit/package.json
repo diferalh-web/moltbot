@@ -1,0 +1,6 @@
+{
+  "name": "clawdbot-skill-usage-audit",
+  "version": "1.0.0",
+  "description": "Register and audit token usage (OpenAI vs Ollama/Qwen)",
+  "keywords": ["clawdbot-skill", "usage", "tokens", "audit", "openclaw"]
+}
